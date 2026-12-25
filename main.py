@@ -67,7 +67,6 @@ class Player(Widget):
                 self.y_pos = 100
                 self.is_jumping = False
                 self.jump_velocity = 0
-
         if self.is_sliding:
             self.slide_timer -= dt
             if self.slide_timer <= 0:
@@ -104,15 +103,12 @@ class GameWidget(Widget):
         with self.canvas:
             Color(0.1, 0.1, 0.15, 1)
             Rectangle(pos=(0, 0), size=Window.size)
-
         layout = BoxLayout(orientation='vertical', spacing=20, padding=50)
         layout.pos_hint = {'center_x': 0.5, 'center_y': 0.5}
         layout.size_hint = (0.8, 0.5)
-
         title = Label(text='[b]INDIAN RAIL RUN[/b]', markup=True,
                       font_size='32sp', color=(1, 0.8, 0.2, 1))
         layout.add_widget(title)
-
         start_btn = Button(text='START', font_size='24sp',
                            background_color=(0.2, 0.7, 0.2, 1))
         start_btn.bind(on_press=self.start_game)
@@ -128,17 +124,14 @@ class GameWidget(Widget):
         self.game_over = False
         self.playing = True
         self.spawn_timer = 0
-
         with self.canvas:
             Color(0.15, 0.15, 0.2, 1)
             Rectangle(pos=(0, 0), size=Window.size)
             Color(0.3, 0.3, 0.35, 1)
             for x in LANES:
                 Rectangle(pos=(x - 50, 0), size=(4, Window.height))
-
         self.player = Player()
         self.add_widget(self.player)
-
         self.score_label = Label(text='Score: 0', pos=(10, Window.height - 50),
                                  size_hint=(None, None), font_size='20sp')
         self.add_widget(self.score_label)
