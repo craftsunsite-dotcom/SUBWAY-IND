@@ -19,7 +19,7 @@ jobs:
         run: |
           pip install buildozer cython==0.29.33
 
-      - name: Setup Android SDK cmdline-tools
+      - name: Setup SDK and install stable build-tools
         run: |
           SDK=$HOME/.buildozer/android/platform/android-sdk
           mkdir -p $SDK/cmdline-tools
@@ -29,14 +29,10 @@ jobs:
           rm tools.zip
           mv cmdline-tools latest
 
-          # Buildozer ko old path par sdkmanager chahiye, isliye link bana do
           mkdir -p $SDK/tools/bin
           ln -sf $SDK/cmdline-tools/latest/bin/sdkmanager $SDK/tools/bin/sdkmanager
           ln -sf $SDK/cmdline-tools/latest/bin/avdmanager $SDK/tools/bin/avdmanager
 
-      - name: Install stable build-tools
-        run: |
-          SDK=$HOME/.buildozer/android/platform/android-sdk
           yes | $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK "build-tools;37.0.0"
 
       - name: Build APK
