@@ -19,6 +19,13 @@ jobs:
         run: |
           pip install buildozer cython==0.29.33
 
+      - name: Pre-setup Buildozer SDK
+        run: |
+          # Buildozer ko pehle SDK setup karne do (yeh fail ho sakta hai build-tools pe, par SDK download ho jayega)
+          yes | buildozer android debug || true
+          # Ab sdkmanager available hai, stable build-tools install karo
+          yes | $HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager --sdk_root=$HOME/.buildozer/android/platform/android-sdk "build-tools;34.0.0"
+
       - name: Build APK
         run: |
           yes | buildozer android debug
