@@ -19,19 +19,18 @@ jobs:
         run: |
           pip install buildozer cython==0.29.33
 
-      - name: Patch Buildozer to skip pre-release build-tools
+      - name: Pre-install stable build-tools
         run: |
-          # Buildozer ka code patch karo taaki pre-release versions ignore ho
-          python3 -c "
-          import buildozer.targets.android as android
-          original = android.TargetAndroid._android_list_build_tools_versions
-          def patched(self):
-              versions = original(self)
-              # Sirf stable versions rakho (pre-release hatao)
-              from packaging.version import parse
-              return [v for v in versions if not v.is_prerelease]
-          android.TargetAndroid._android_list_build_tools_versions = patched
-          "
+          SDK=$HOME/.buildozer/android/platform/android-sdk
+          mkdir -p $SDK/cmdline-tools
+          cd $SDK/cmdline-tools
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip -O tools.zip
+          unzip -q tools.zip
+          rm tools.zip
+          mv cmdline-tools latest
+          mkdir -p $SDK/tools/bin
+          ln -sf $SDK/cmdline-tools/latest/bin/sdkmanager $SDK/tools/bin/sdkmanager
+          yes | $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK "build-tools;37.0.0"
 
       - name: Build APK
         run: |
