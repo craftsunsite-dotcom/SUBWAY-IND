@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Subway Ind</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #111; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #ui {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: white; font-family: Arial, sans-serif; text-align: center;
+  }
+  #ui h1 { font-size: 2.2rem; color: #ffcc33; margin-bottom: 20px; text-shadow: 0 0 10px #000; }
+  #ui button {
+    padding: 15px 40px; font-size: 1.3rem; background: #28a745; color: white;
+    border: none; border-radius: 10px; box-shadow: 0 4px 0 #1e7e34; cursor: pointer;
+  }
+  #ui button:active { transform: translateY(4px); box-shadow: none; }
+  #gameover { display: none; }
+  #gameover h2 { font-size: 2rem; color: #ff4444; margin-bottom: 10px; }
+  #gameover p { font-size: 1.2rem; margin-bottom: 20px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+  <div id="menu">
+    <h1>SUBWAY IND</h1>
+    <button id="startBtn">START</button>
+    <p style="margin-top:20px; font-size:0.9rem; opacity:0.7;">Swipe Left/Right = Lane Change<br>Swipe Up = Jump, Swipe Down = Slide</p>
+  </div>
+  <div id="gameover">
+    <h2>GAME OVER</h2>
+    <p id="finalScore">Score: 0</p>
+    <button id="retryBtn">RETRY</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const ui = document.getElementById('ui');
+const menu = document.getElementById('menu');
+const gameover = document.getElementById('gameover');
+const finalScore = document.getElementById('finalScore');
+
+let W, H, laneX, laneWidth;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  laneWidth = W / 3;
+  laneX = [laneWidth * 0.5, laneWidth * 1.5, laneWidth * 2.5];
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Game state
+let state = 'menu'; // menu, playing, gameover
+let score = 0;
+let speed = 6;
+let player = { lane: 1, x: 0, y: 0, w: 60, h: 90, yOffset: 0, jumpVel: 0, sliding: false, slideTimer: 0 };
+let obstacles = [];
+let spawnTimer = 0;
+let spawnDistance = 400;
+let distance = 0;
+let touchStart = null;
+
+const PLAYER_BASE_Y = () => H - 180;
+
+function resetGame() {
+  state = 'playing';
+  score = 0;
+  speed = 6;
+  distance = 0;
+  obstacles = [];
+  spawnTimer = 0;
+  player.lane = 1;
+  player.yOffset = 0;
+  player.jumpVel = 0;
+  player.sliding = false;
+  player.slideTimer = 0;
+  menu.classList.add('hidden');
+  gameover.style.display = 'none';
+}
+
+document.getElementById('startBtn').addEventListener('click', resetGame);
+document.getElementById('retryBtn').addEventListener('click', resetGame);
+
+// Swipe controls
+canvas.addEventListener('touchstart', (e) => {
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+  if (!touchStart || state !== 'playing') return;
+  const dx = e.changedTouches[0].clientX - touchStart.x;
+  const dy = e.changedTouches[0].clientY - touchStart.y;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    if (dx > 30 && player.lane < 2) player.lane++;
+    else if (dx < -30 && player.lane > 0) player.lane--;
+  } else {
+    if (dy > 30) jump();
+    else if (dy < -30) slide();
+  }
+  touchStart = null;
+}, { passive: true });
+
+function jump() {
+  if (player.yOffset === 0 && !player.sliding) {
+    player.jumpVel = -16;
+  }
+}
+
+function slide() {
+  if (player.yOffset === 0 && !player.sliding) {
+    player.sliding = true;
+    player.slideTimer = 0.6;
+  }
+}
+
+// Obstacles
+function spawnObstacle() {
+  const lane = Math.floor(Math.random() * 3);
+  const types = ['train', 'train', 'police', 'barrier'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  let w, h, color;
+  if (type === 'train') { w = 70; h = 140; color = '#cc3333'; }
+  else if (type === 'police') { w = 60; h = 90; color = '#d4a017'; }
+  else { w = 80; h = 40; color = '#888'; }
+  // avoid same lane too close
+  for (let o of obstacles) {
+    if (o.lane === lane && o.y > H - 200) return;
+  }
+  obstacles.push({ lane, type, x: laneX[lane] - w/2, y: -h, w, h, color, passed: false });
+}
+
+function update(dt) {
+  if (state !== 'playing') return;
+  distance += speed;
+  score += speed * 0.1;
+  speed = 6 + score * 0.002;
+
+  // Player jump physics
+  if (player.jumpVel !== 0 || player.yOffset !== 0) {
+    player.yOffset += player.jumpVel;
+    player.jumpVel += 1.2;
+    if (player.yOffset >= 0) {
+      player.yOffset = 0;
+      player.jumpVel = 0;
+    }
+  }
+  if (player.sliding) {
+    player.slideTimer -= dt;
+    if (player.slideTimer <= 0) player.sliding = false;
+  }
+
+  // Spawn obstacles
+  spawnTimer += speed;
+  if (spawnTimer >= spawnDistance) {
+    spawnObstacle();
+    spawnTimer = 0;
+  }
+
+  // Move obstacles
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    let o = obstacles[i];
+    o.y += speed;
+    if (!o.passed && o.y > PLAYER_BASE_Y()) {
+      o.passed = true;
+      score += 10;
+    }
+    // Collision check
+    const py = PLAYER_BASE_Y() + player.yOffset;
+    const ph = player.sliding ? player.h / 2 : player.h;
+    const px = laneX[player.lane] - player.w / 2;
+    if (py < o.y + o.h && py + ph > o.y && px < o.x + o.w && px + player.w > o.x) {
+      if (o.type === 'barrier' && player.yOffset < -60) {
+        // jumped over barrier
+      } else {
+        state = 'gameover';
+        finalScore.textContent = 'Score: ' + Math.floor(score);
+        gameover.style.display = 'flex';
+        return;
+      }
+    }
+    if (o.y > H + 200) {
+      obstacles.splice(i, 1);
+    }
+  }
+}
+
+function draw() {
+  // Background
+  ctx.fillStyle = '#1a1a24';
+  ctx.fillRect(0, 0, W, H);
+
+  // Tracks
+  ctx.strokeStyle = '#333344';
+  ctx.lineWidth = 4;
+  for (let i = 1; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(laneWidth * i, 0);
+    ctx.lineTo(laneWidth * i, H);
+    ctx.stroke();
+  }
+
+  // Obstacles
+  for (let o of obstacles) {
+    ctx.fillStyle = o.color;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(o.x, o.y + o.h - 8, o.w, 8);
+  }
+
+  // Player
+  const py = PLAYER_BASE_Y() + player.yOffset;
+  const ph = player.sliding ? player.h / 2 : player.h;
+  const px = laneX[player.lane] - player.w / 2;
+  ctx.fillStyle = '#3399ff';
+  ctx.fillRect(px, py, player.w, ph);
+  // Player head
+  ctx.fillStyle = '#ffcc99';
+  ctx.beginPath();
+  ctx.arc(px + player.w/2, py - 10, 14, 0, Math.PI * 2);
+  ctx.fill();
+  // Cap
+  ctx.fillStyle = '#222';
+  ctx.fillRect(px + player.w/2 - 16, py - 24, 32, 8);
+
+  // Score
+  if (state === 'playing') {
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 24px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillText('Score: ' + Math.floor(score), 20, 50);
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
