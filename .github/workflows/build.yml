@@ -19,21 +19,23 @@ jobs:
         run: |
           pip install buildozer cython==0.29.33
 
-      - name: Pre-install stable build-tools
+      - name: Fix Buildozer 38.0.0rc2 Bug
         run: |
-          SDK=$HOME/.buildozer/android/platform/android-sdk
-          mkdir -p $SDK/cmdline-tools
-          cd $SDK/cmdline-tools
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip -O tools.zip
-          unzip -q tools.zip
-          rm tools.zip
-          mv cmdline-tools latest
-          mkdir -p $SDK/tools/bin
-          ln -sf $SDK/cmdline-tools/latest/bin/sdkmanager $SDK/tools/bin/sdkmanager
-          yes | $SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK "build-tools;37.0.0"
+          # Buildozer ko force karo ki wo 38.0.0rc2 ki jagah 37.0.0 use kare
+          python3 -c "
+          import buildozer.targets.android as android
+          with open(android.__file__, 'r') as f:
+              code = f.read()
+          # Pre-release version bug fix
+          code = code.replace('38.0.0rc2', '37.0.0')
+          code = code.replace('38.0.0rc1', '37.0.0')
+          with open(android.__file__, 'w') as f:
+              f.write(code)
+          "
 
       - name: Build APK
         run: |
+          # Pehli baar SDK set hoga, phir apne aap 37.0.0 build-tools use karega
           yes | buildozer android debug
 
       - name: Upload APK
